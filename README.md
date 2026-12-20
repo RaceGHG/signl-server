@@ -43,6 +43,18 @@ Download a binary for macOS, Windows or Linux from the
 | `SIGNL_TOKEN` | – | generated | your own access key (≥ 16 characters) |
 | `SIGNL_ADDRESS` | – | detected LAN address | address in the QR code; needed in Docker |
 | `SIGNL_QR` | – | 1 | `0` hides the QR code |
+| `SIGNL_ABLAGE` | – | `mediaserver` | `einfach` = flat layout without own folders, poster and NFO |
+| `SIGNL_ZEITFENSTER` | – | – | e.g. `01:00-07:00`: downloads only in this window (recordings always run) |
+| `SIGNL_LIMIT` | – | 0 | bandwidth in MB/s for all downloads together |
+| `SIGNL_MITTEILUNG` | – | – | notification URL: ntfy, Discord or Slack webhook, otherwise JSON |
+| `SIGNL_UPDATECHECK` | – | 1 | `0` = don't check GitHub for new releases |
+
+All settings (plus cleanup by age, watched state and storage limit) can also be changed in the
+web UI with the main key; they are stored in `settings.json`.
+
+Default layout matches Jellyfin/Plex/Emby (`Filme/Title (Year)/…`, `Serien/Show/Season 01/Show - S01E03 - Title.mkv`,
+poster and NFO files, recordings under `Aufnahmen/`). Multi-language HLS streams keep every audio
+language and subtitles (saved as `.mkv`).
 
 HLS streams (`.m3u8`) need `ffmpeg` (included in the Docker image).
 
@@ -52,11 +64,15 @@ HLS streams (`.m3u8`) need `ffmpeg` (included in the Docker image).
 * There is **no HTTPS**. Do not expose the port to the internet — use a VPN or a reverse proxy with TLS.
 * Provider URLs (which usually contain credentials) are never returned by the API.
 
-## API (v1)
+## API (v1, `api: 2` in `/info`)
 
-`GET /api/v1/info` · `GET|POST /api/v1/downloads` · `POST /api/v1/downloads/{id}/cancel|retry` ·
-`DELETE /api/v1/downloads/{id}` · `GET /api/v1/files/{id}` (range requests) —
-`Authorization: Bearer <key>` or `?token=<key>`.
+`GET /api/v1/info` · `GET|POST /api/v1/downloads` · `POST /api/v1/downloads/{id}/cancel|retry|pause|resume|stop|watched` ·
+`DELETE /api/v1/downloads/{id}` · `GET /api/v1/files/{id}` (range requests) · `POST /api/v1/recordings` ·
+`GET /api/v1/library` · `GET /api/v1/library/{id}/file|poster` — main key only: `GET|PUT /api/v1/settings` ·
+`POST /api/v1/settings/test-notification` · `GET|POST /api/v1/keys` · `DELETE /api/v1/keys/{id}` —
+`Authorization: Bearer <key>` or `?token=<key>`. Device keys (`sg_…`) can be revoked one by one.
+
+Once a day the server asks `api.github.com` for the latest release and shows a hint; it never updates itself.
 
 ## Build & test
 

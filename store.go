@@ -16,26 +16,46 @@ const (
 	stateCompleted   = "completed"
 	stateFailed      = "failed"
 	stateCancelled   = "cancelled"
+	statePaused      = "paused"    // angehalten, Teildatei bleibt
+	stateScheduled   = "scheduled" // Aufnahme wartet auf ihre Startzeit
 )
+
+// kindRecording: Aufnahme einer Live-Sendung (Start/Ende statt Datei).
+const kindRecording = "recording"
 
 // Download ist ein Eintrag der Liste. Die Quelladresse enthält oft
 // Zugangsdaten des Anbieters und wird deshalb nie nach außen gegeben.
 type Download struct {
-	ID         string     `json:"id"`
-	Title      string     `json:"title"`
-	Subtitle   string     `json:"subtitle,omitempty"`
-	Poster     string     `json:"poster,omitempty"`
-	Kind       string     `json:"kind"`
-	Folder     string     `json:"folder,omitempty"`
-	Duration   float64    `json:"duration,omitempty"`
-	State      string     `json:"state"`
-	Progress   float64    `json:"progress"`
-	Bytes      int64      `json:"bytes"`
-	Total      int64      `json:"total"`
-	File       string     `json:"file,omitempty"` // relativ zu media/
-	Error      string     `json:"error,omitempty"`
-	AddedAt    time.Time  `json:"addedAt"`
-	FinishedAt *time.Time `json:"finishedAt,omitempty"`
+	ID       string  `json:"id"`
+	Title    string  `json:"title"`
+	Subtitle string  `json:"subtitle,omitempty"`
+	Poster   string  `json:"poster,omitempty"`
+	Kind     string  `json:"kind"`
+	Folder   string  `json:"folder,omitempty"`
+	Duration float64 `json:"duration,omitempty"`
+	// Angaben für die Ablage wie bei Jellyfin/Plex (alle optional).
+	Series       string     `json:"series,omitempty"`
+	SeriesPoster string     `json:"seriesPoster,omitempty"`
+	Season       int        `json:"season,omitempty"`
+	Episode      int        `json:"episode,omitempty"`
+	Year         int        `json:"year,omitempty"`
+	Overview     string     `json:"overview,omitempty"`
+	Channel      string     `json:"channel,omitempty"` // Aufnahmen: Sender
+	Speed        float64    `json:"speed,omitempty"`   // Bytes je Sekunde, solange er lädt
+	Waiting      string     `json:"waiting,omitempty"` // warum er wartet (z. B. Zeitfenster)
+	State        string     `json:"state"`
+	Progress     float64    `json:"progress"`
+	Bytes        int64      `json:"bytes"`
+	Total        int64      `json:"total"`
+	File         string     `json:"file,omitempty"` // relativ zu media/
+	Error        string     `json:"error,omitempty"`
+	AddedAt      time.Time  `json:"addedAt"`
+	FinishedAt   *time.Time `json:"finishedAt,omitempty"`
+	Start        *time.Time `json:"start,omitempty"` // Aufnahmen
+	End          *time.Time `json:"end,omitempty"`
+	WatchedAt    *time.Time `json:"watchedAt,omitempty"`
+	// Nebendateien (Plakat, NFO) relativ zu media/ — werden mit der Datei gelöscht.
+	Extras []string `json:"extras,omitempty"`
 
 	SourceURL string `json:"sourceUrl,omitempty"` // nur in state.json
 }

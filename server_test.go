@@ -95,7 +95,7 @@ func TestDownloadLaedtUndLiefertDatei(t *testing.T) {
 		t.Fatalf("POST: %d", code)
 	}
 	d := warte(t, srv, "film1", stateCompleted)
-	if d.File != "Filme/Ein_ Film_Test.mkv" {
+	if d.File != "Filme/Ein_ Film_Test/Ein_ Film_Test.mkv" {
 		t.Fatalf("Dateiname/Ordner: %q", d.File)
 	}
 	if st, err := os.Stat(filepath.Join(dir, "media", filepath.FromSlash(d.File))); err != nil || st.Size() != int64(len(inhalt)) {

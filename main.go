@@ -19,10 +19,11 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+	"time"
 )
 
 // Version wird beim Bauen gesetzt (-ldflags "-X main.Version=…").
-var Version = "1.2.1"
+var Version = "1.3.0"
 
 func env(name, fallback string) string {
 	if v := os.Getenv(name); v != "" {
@@ -53,11 +54,22 @@ func main() {
 		log.Fatalf("Zustand nicht lesbar: %v", err)
 	}
 	engine := newEngine(store, filepath.Join(*data, "media"), *parallel)
+	engine.cfg = ladeKonfig(filepath.Join(*data, "settings.json"))
+	update := &updatePruefer{}
+	handler := newAPIMit(store, engine, token, *name, *data, update)
 	engine.resume()
+	go update.laufen(engine.cfg)
+	// Aufräumen nach den Einstellungen: beim Start und alle zehn Minuten.
+	go func() {
+		for {
+			engine.aufraeumen()
+			time.Sleep(10 * time.Minute)
+		}
+	}()
 
 	srv := &http.Server{
 		Addr:    ":" + strconv.Itoa(*port),
-		Handler: newAPI(store, engine, token, *name, *data),
+		Handler: handler,
 	}
 
 	fmt.Printf("\nSIGNL Download-Server %s\n", Version)

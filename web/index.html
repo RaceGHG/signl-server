@@ -5,73 +5,227 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SIGNL Download-Server</title>
 <style>
-  :root { color-scheme: dark light; --bg:#0d0f14; --fg:#f2f4f8; --mut:#8b93a3; --card:#171a22; --acc:#3d8bff; --ok:#34c759; --bad:#ff5a52; }
+  :root { color-scheme: dark light; --bg:#0d0f14; --fg:#f2f4f8; --mut:#8b93a3; --card:#171a22; --acc:#3d8bff; --ok:#34c759; --bad:#ff5a52; --line:rgba(128,128,128,.22); }
   @media (prefers-color-scheme: light) { :root { --bg:#f4f5f8; --fg:#14171f; --mut:#667085; --card:#fff; } }
   * { box-sizing: border-box; }
   body { margin:0; font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--fg); }
-  main { max-width: 760px; margin: 0 auto; padding: 28px 16px 60px; }
+  main { max-width: 780px; margin: 0 auto; padding: 28px 16px 60px; }
   h1 { font-size: 24px; margin: 0 0 4px; }
-  .sub { color: var(--mut); margin-bottom: 22px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--mut); margin: 26px 4px 8px; font-weight: 600; }
+  .sub { color: var(--mut); margin-bottom: 16px; }
   .card { background: var(--card); border-radius: 14px; padding: 14px 16px; margin-bottom: 10px; }
   .row { display:flex; gap:12px; align-items:center; justify-content:space-between; }
+  .row > div:first-child { min-width: 0; }
   .t { font-weight: 600; overflow-wrap:anywhere; }
   .m { color: var(--mut); font-size: 13px; }
-  .bar { height: 5px; background: rgba(128,128,128,.25); border-radius: 3px; margin-top: 8px; overflow: hidden; }
+  .bar { height: 5px; background: var(--line); border-radius: 3px; margin-top: 8px; overflow: hidden; }
   .bar > i { display:block; height:100%; background: var(--acc); }
   .ok { color: var(--ok); } .bad { color: var(--bad); }
-  button { font: inherit; border: 0; border-radius: 9px; padding: 7px 12px; background: rgba(128,128,128,.2); color: var(--fg); cursor: pointer; }
+  .knoepfe { display:flex; gap:6px; flex-wrap: wrap; justify-content: flex-end; }
+  button { font: inherit; border: 0; border-radius: 9px; padding: 7px 12px; background: rgba(128,128,128,.2); color: var(--fg); cursor: pointer; white-space: nowrap; }
   button.p { background: var(--acc); color: #fff; }
-  input { font: inherit; padding: 9px 11px; border-radius: 9px; border: 1px solid rgba(128,128,128,.4); background: transparent; color: var(--fg); width: 100%; }
+  button:disabled { opacity: .5; cursor: default; }
+  input, select { font: inherit; padding: 9px 11px; border-radius: 9px; border: 1px solid rgba(128,128,128,.4); background: transparent; color: var(--fg); width: 100%; }
+  input[type=checkbox] { width: auto; }
+  label.f { display:block; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  label.f:last-child { border-bottom: 0; }
+  label.f > span { display:block; font-weight: 600; margin-bottom: 6px; }
+  label.f > small { display:block; color: var(--mut); margin-top: 6px; font-size: 13px; }
+  .zwei { display:flex; gap: 8px; align-items: center; }
   a { color: var(--acc); }
   .empty { text-align:center; color: var(--mut); padding: 30px 0; }
+  nav { display:flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
+  nav button.an { background: var(--fg); color: var(--bg); }
+  .hinweis { border: 1px solid var(--acc); }
+  .neu { font-family: ui-monospace, Menlo, monospace; background: rgba(128,128,128,.15); padding: 10px; border-radius: 8px; overflow-wrap: anywhere; user-select: all; }
+  .bild { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; background: var(--line); flex: none; }
 </style>
 </head>
 <body>
 <main>
   <h1 id="name">SIGNL Download-Server</h1>
   <div class="sub" id="info">Mit Zugangsschlüssel anmelden.</div>
+  <div id="update" class="card hinweis" hidden></div>
   <div id="login" class="card" hidden>
     <p class="m" style="margin-top:0">Den Zugangsschlüssel zeigt der Server beim Start an (oder <code>signl-server -show-token</code>).</p>
     <div class="row"><input id="tok" type="password" placeholder="Zugangsschlüssel" autocomplete="off"><button class="p" id="go">Anmelden</button></div>
   </div>
-  <div id="list"></div>
+  <nav id="nav" hidden>
+    <button data-tab="downloads" class="an">Downloads</button>
+    <button data-tab="mediathek">Mediathek</button>
+    <button data-tab="einstellungen" data-admin>Einstellungen</button>
+    <button data-tab="geraete" data-admin>Geräte</button>
+  </nav>
+  <section id="downloads"><div id="list"></div></section>
+  <section id="mediathek" hidden><div id="bib"></div></section>
+  <section id="einstellungen" hidden>
+    <div class="card">
+      <label class="f"><span>Ablage</span>
+        <select id="s-ablage"><option value="mediaserver">Wie Jellyfin/Plex (Ordner je Film, Staffelordner, Plakat und NFO)</option><option value="einfach">Einfach (Filme/Titel, Serien/…)</option></select>
+        <small>Gilt für neue Downloads. Mit „Wie Jellyfin/Plex“ kannst du den Ordner <code>media</code> direkt in Jellyfin, Plex oder Emby einbinden.</small></label>
+      <label class="f"><span>Zeitfenster für Downloads</span>
+        <div class="zwei"><input id="s-von" type="time"> bis <input id="s-bis" type="time"></div>
+        <small>Leer = jederzeit. Außerhalb wartet ein Download und macht später weiter. Aufnahmen laufen immer.</small></label>
+      <label class="f"><span>Bandbreite</span>
+        <div class="zwei"><input id="s-limit" type="number" min="0" step="0.5"> MB/s</div>
+        <small>0 = ohne Grenze. Gilt für alle Downloads zusammen (nicht für Streams über ffmpeg).</small></label>
+      <label class="f"><span>Aufräumen</span>
+        <div class="zwei">Fertige nach <input id="s-alter" type="number" min="0" style="max-width:90px"> Tagen löschen (0 = nie)</div>
+        <div class="zwei" style="margin-top:8px">Gesehene nach <input id="s-gesehen" type="number" min="-1" style="max-width:90px"> Tagen löschen (−1 = nie, 0 = sofort)</div>
+        <div class="zwei" style="margin-top:8px">Höchstens <input id="s-grenze" type="number" min="0" step="1" style="max-width:110px"> GB belegen (0 = ohne Grenze)</div>
+        <small>Über der Grenze gehen die ältesten Downloads – gesehene zuerst. „Gesehen“ meldet die SIGNL-App.</small></label>
+      <label class="f"><span>Mitteilung, wenn etwas fertig ist</span>
+        <input id="s-mitteilung" type="url" placeholder="https://ntfy.sh/mein-thema">
+        <div class="zwei" style="margin-top:8px"><input id="s-json" type="checkbox"> als JSON senden (eigener Webhook)</div>
+        <small>ntfy, Discord- und Slack-Webhooks werden erkannt. <button id="s-test" type="button">Test senden</button> <span id="s-testerg" class="m"></span></small></label>
+      <label class="f"><span>Updates</span>
+        <div class="zwei"><input id="s-update" type="checkbox"> einmal am Tag bei GitHub nach einer neuen Version sehen</div></label>
+      <div class="row" style="margin-top:12px"><span id="s-meldung" class="m"></span><button class="p" id="s-sichern">Sichern</button></div>
+    </div>
+  </section>
+  <section id="geraete" hidden>
+    <div class="card">
+      <p class="m" style="margin-top:0">Jedes Gerät kann einen eigenen Schlüssel bekommen. Geht ein Gerät verloren, sperrst du nur dessen Schlüssel – die anderen laufen weiter. Die SIGNL-App legt beim Verbinden selbst einen an.</p>
+      <div class="zwei"><input id="k-name" placeholder="Name, z. B. Wohnzimmer-TV"><button class="p" id="k-neu">Schlüssel anlegen</button></div>
+      <div id="k-ergebnis" hidden style="margin-top:10px"><div class="m">Nur jetzt sichtbar – trag ihn im Gerät ein:</div><div class="neu" id="k-wert"></div></div>
+    </div>
+    <div id="keys"></div>
+  </section>
 </main>
 <script>
 let token = localStorage.getItem('signl-token') || '';
+let istAdmin = false, tab = 'downloads';
 const $ = id => document.getElementById(id);
-const fmt = b => b > 1e9 ? (b/1e9).toFixed(1)+' GB' : b > 1e6 ? (b/1e6).toFixed(0)+' MB' : (b/1e3).toFixed(0)+' KB';
+const fmt = b => b >= 1e9 ? (b/1e9).toFixed(1).replace('.', ',')+' GB' : b >= 1e6 ? (b/1e6).toFixed(0)+' MB' : (b/1e3).toFixed(0)+' KB';
+const dauer = s => s >= 3600 ? Math.floor(s/3600)+' h '+Math.round(s%3600/60)+' min' : s >= 60 ? Math.round(s/60)+' min' : Math.max(1, Math.round(s))+' s';
+const zeit = t => new Date(t).toLocaleString('de-DE', {weekday:'short', day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'});
 async function call(path, opt={}) {
-  const r = await fetch(path, {...opt, headers:{...(opt.headers||{}), Authorization:'Bearer '+token}});
-  if (r.status === 401) { $('login').hidden = false; throw new Error('401'); }
-  return r.json();
+  const r = await fetch(path, {...opt, headers:{...(opt.headers||{}), Authorization:'Bearer '+token, ...(opt.body ? {'Content-Type':'application/json'} : {})}});
+  if (r.status === 401) { $('login').hidden = false; $('nav').hidden = true; throw new Error('401'); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || ('Fehler ' + r.status));
+  return j;
 }
-function esc(s){ return String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function esc(s){ return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+const q = encodeURIComponent;
+
+function zeile(d) {
+  const st = {queued:'Wartet', downloading: d.kind === 'recording' ? 'Nimmt auf' : 'Lädt', completed:'Fertig', failed:'Fehlgeschlagen', cancelled:'Abgebrochen', paused:'Angehalten', scheduled:'Geplant'}[d.state] || d.state;
+  const cls = d.state === 'completed' ? 'ok' : d.state === 'failed' ? 'bad' : '';
+  const teile = [`<span class="${cls}">${st}${d.state === 'downloading' && d.kind !== 'recording' ? ' '+Math.round(d.progress*100)+' %' : ''}</span>`];
+  if (d.kind === 'recording' && d.start) teile.push((d.channel ? esc(d.channel)+' · ' : '') + zeit(d.start) + '–' + new Date(d.end).toLocaleTimeString('de-DE', {hour:'2-digit', minute:'2-digit'}));
+  if (d.subtitle) teile.push(esc(d.subtitle));
+  if (d.state === 'downloading' && d.speed > 0) {
+    teile.push(fmt(d.speed)+'/s');
+    if (d.total > d.bytes) teile.push('noch ' + dauer((d.total - d.bytes) / d.speed));
+  } else if (d.total) teile.push(fmt(d.total));
+  if (d.watchedAt) teile.push('gesehen');
+  if (d.waiting) teile.push(esc(d.waiting));
+  if (d.error) teile.push(esc(d.error));
+  const k = [];
+  if (d.state === 'completed') k.push(`<a href="/api/v1/files/${q(d.id)}?token=${q(token)}">Laden</a>`);
+  if ((d.state === 'downloading' || d.state === 'queued') && d.kind !== 'recording') k.push(`<button data-a="pause" data-id="${esc(d.id)}">Anhalten</button>`);
+  if (d.state === 'paused') k.push(`<button data-a="resume" data-id="${esc(d.id)}">Fortsetzen</button>`);
+  if (d.state === 'downloading' && d.kind === 'recording') k.push(`<button data-a="stop" data-id="${esc(d.id)}">Jetzt beenden</button>`);
+  if (d.state === 'failed' || d.state === 'cancelled') k.push(`<button data-a="retry" data-id="${esc(d.id)}">Wiederholen</button>`);
+  if (d.state === 'downloading' || d.state === 'queued' || d.state === 'scheduled' || d.state === 'paused') k.push(`<button data-a="cancel" data-id="${esc(d.id)}">Abbrechen</button>`);
+  k.push(`<button data-a="del" data-id="${esc(d.id)}">Entfernen</button>`);
+  const fortschritt = d.state === 'downloading' ? `<div class="bar"><i style="width:${Math.round(d.progress*100)}%"></i></div>` : '';
+  const titel = d.kind === 'episode' && d.series && d.episode ? `${d.series} · S${String(d.season||1).padStart(2,'0')}E${String(d.episode).padStart(2,'0')} – ${d.title}` : d.title;
+  return `<div class="card"><div class="row"><div><div class="t">${esc(titel)}</div><div class="m">${teile.join(' · ')}</div></div>
+    <div class="knoepfe">${k.join(' ')}</div></div>${fortschritt}</div>`;
+}
+
 async function refresh() {
   try {
     const info = await call('/api/v1/info');
-    $('login').hidden = true;
+    istAdmin = info.rolle === 'admin';
+    $('login').hidden = true; $('nav').hidden = false;
+    document.querySelectorAll('[data-admin]').forEach(b => b.hidden = !istAdmin);
     $('name').textContent = info.name;
-    $('info').textContent = 'Version ' + info.version + ' · ' + fmt(info.freeBytes) + ' frei' + (info.ffmpeg ? ' · ffmpeg vorhanden' : '');
-    const {downloads} = await call('/api/v1/downloads');
-    $('list').innerHTML = downloads.length ? downloads.map(d => {
-      const state = {queued:'Wartet', downloading:'Lädt '+Math.round(d.progress*100)+' %', completed:'Fertig', failed:'Fehlgeschlagen', cancelled:'Abgebrochen'}[d.state] || d.state;
-      const cls = d.state === 'completed' ? 'ok' : d.state === 'failed' ? 'bad' : '';
-      return `<div class="card"><div class="row"><div><div class="t">${esc(d.title)}</div>
-        <div class="m"><span class="${cls}">${state}</span>${d.subtitle ? ' · '+esc(d.subtitle) : ''}${d.total ? ' · '+fmt(d.total) : ''}${d.error ? ' · '+esc(d.error) : ''}</div></div>
-        <div>${d.state === 'completed' ? `<a href="/api/v1/files/${encodeURIComponent(d.id)}?token=${encodeURIComponent(token)}">Laden</a> ` : ''}
-        ${d.state === 'failed' || d.state === 'cancelled' ? `<button data-retry="${esc(d.id)}">Wiederholen</button> ` : ''}${d.state === 'downloading' || d.state === 'queued' ? `<button data-cancel="${esc(d.id)}">Abbrechen</button> ` : ''}<button data-del="${esc(d.id)}">Entfernen</button></div></div>
-        ${d.state === 'downloading' ? `<div class="bar"><i style="width:${Math.round(d.progress*100)}%"></i></div>` : ''}</div>`;
-    }).join('') : '<div class="empty">Noch keine Downloads. Starte einen in der SIGNL-App.</div>';
+    let text = 'Version ' + info.version + ' · ' + fmt(info.freeBytes) + ' frei' + (info.ffmpeg ? ' · ffmpeg vorhanden' : ' · ohne ffmpeg');
+    if (info.fenster) text += ' · Zeitfenster ' + info.fenster.von + '–' + info.fenster.bis + (info.fenster.offen ? ' (offen)' : ' (zu)');
+    if (info.limitMBs > 0) text += ' · höchstens ' + info.limitMBs + ' MB/s';
+    $('info').textContent = text;
+    $('update').hidden = !info.update;
+    if (info.update) $('update').innerHTML = `Neue Version <b>${esc(info.update.version)}</b> verfügbar – <a href="${esc(info.update.url)}" target="_blank" rel="noopener">auf GitHub ansehen</a>. Docker: <code>docker pull ghcr.io/raceghg/signl-server:latest</code>, dann den Container neu starten.`;
+    if (tab === 'downloads') {
+      const {downloads} = await call('/api/v1/downloads');
+      const geplant = downloads.filter(d => d.state === 'scheduled').sort((a, b) => new Date(a.start) - new Date(b.start));
+      const rest = downloads.filter(d => d.state !== 'scheduled');
+      $('list').innerHTML = (geplant.length ? '<h2>Geplante Aufnahmen</h2>' + geplant.map(zeile).join('') + '<h2>Downloads</h2>' : '')
+        + (rest.length ? rest.map(zeile).join('') : '<div class="empty">Noch keine Downloads. Starte einen in der SIGNL-App.</div>');
+    } else if (tab === 'mediathek') {
+      const {items} = await call('/api/v1/library');
+      $('bib').innerHTML = items.length ? items.map(it => `<div class="card"><div class="row" style="justify-content:flex-start">
+        ${it.poster ? `<img class="bild" loading="lazy" src="/api/v1/library/${q(it.id)}/poster?token=${q(token)}" alt="">` : '<div class="bild"></div>'}
+        <div style="flex:1"><div class="t">${esc(it.series && it.episode ? it.series + ' · S' + String(it.season||1).padStart(2,'0') + 'E' + String(it.episode).padStart(2,'0') : it.title)}</div>
+        <div class="m">${esc(it.path)} · ${fmt(it.size)}</div></div>
+        <a href="/api/v1/library/${q(it.id)}/file?token=${q(token)}">Laden</a></div></div>`).join('')
+        : '<div class="empty">Im Medienordner liegen noch keine Videos.</div>';
+    } else if (tab === 'geraete' && istAdmin) {
+      const {keys} = await call('/api/v1/keys');
+      $('keys').innerHTML = keys.length ? keys.map(k => `<div class="card"><div class="row"><div><div class="t">${esc(k.name)}</div>
+        <div class="m">angelegt ${zeit(k.created)}${k.lastUsed ? ' · zuletzt ' + zeit(k.lastUsed) : ' · noch nie benutzt'}</div></div>
+        <button data-k="${esc(k.id)}" data-n="${esc(k.name)}">Sperren</button></div></div>`).join('')
+        : '<div class="empty">Noch keine Geräteschlüssel.</div>';
+    }
   } catch (e) {}
 }
+
+async function einstellungenLaden() {
+  const s = await call('/api/v1/settings');
+  $('s-ablage').value = s.ablage; $('s-von').value = s.fensterVon; $('s-bis').value = s.fensterBis;
+  $('s-limit').value = s.limitMBs; $('s-alter').value = s.loeschenNachTagen; $('s-gesehen').value = s.gesehenLoeschenNachTagen;
+  $('s-grenze').value = s.speicherGrenzeGB; $('s-mitteilung').value = s.mitteilungUrl; $('s-json').checked = s.mitteilungJson;
+  $('s-update').checked = s.updatePruefen; $('s-meldung').textContent = '';
+}
+
+$('s-sichern').onclick = async () => {
+  const zahl = (id, f = parseFloat) => { const v = f($(id).value); return isNaN(v) ? 0 : v; };
+  try {
+    await call('/api/v1/settings', {method:'PUT', body: JSON.stringify({
+      ablage: $('s-ablage').value, fensterVon: $('s-von').value, fensterBis: $('s-bis').value,
+      limitMBs: zahl('s-limit'), loeschenNachTagen: zahl('s-alter', parseInt), gesehenLoeschenNachTagen: $('s-gesehen').value === '' ? -1 : zahl('s-gesehen', parseInt),
+      speicherGrenzeGB: zahl('s-grenze'), mitteilungUrl: $('s-mitteilung').value.trim(), mitteilungJson: $('s-json').checked, updatePruefen: $('s-update').checked })});
+    $('s-meldung').textContent = 'Gesichert.'; $('s-meldung').className = 'm ok';
+    refresh();
+  } catch (e) { $('s-meldung').textContent = e.message; $('s-meldung').className = 'm bad'; }
+};
+$('s-test').onclick = async () => {
+  $('s-testerg').textContent = '…';
+  try { await call('/api/v1/settings/test-notification', {method:'POST'}); $('s-testerg').textContent = 'Gesendet (vorher sichern, falls geändert).'; }
+  catch (e) { $('s-testerg').textContent = e.message; }
+};
+$('k-neu').onclick = async () => {
+  try {
+    const k = await call('/api/v1/keys', {method:'POST', body: JSON.stringify({name: $('k-name').value})});
+    $('k-wert').textContent = k.key; $('k-ergebnis').hidden = false; $('k-name').value = ''; refresh();
+  } catch (e) { alert(e.message); }
+};
+$('nav').onclick = e => {
+  const t = e.target.dataset.tab; if (!t) return;
+  tab = t;
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('an', b.dataset.tab === t));
+  document.querySelectorAll('main > section').forEach(s => s.hidden = s.id !== t);
+  if (t === 'einstellungen') einstellungenLaden().catch(() => {});
+  if (t !== 'geraete') $('k-ergebnis').hidden = true;
+  refresh();
+};
 $('go').onclick = () => { token = $('tok').value.trim(); localStorage.setItem('signl-token', token); refresh(); };
 $('list').onclick = async e => {
-  const {del, retry, cancel} = e.target.dataset;
-  if (retry) { await call('/api/v1/downloads/'+encodeURIComponent(retry)+'/retry', {method:'POST'}); refresh(); }
-  if (cancel) { await call('/api/v1/downloads/'+encodeURIComponent(cancel)+'/cancel', {method:'POST'}); refresh(); }
-  if (del && confirm('Download und Datei vom Server löschen?')) { await call('/api/v1/downloads/'+encodeURIComponent(del), {method:'DELETE'}); refresh(); }
+  const {a, id} = e.target.dataset; if (!a) return;
+  try {
+    if (a === 'del') { if (confirm('Download und Datei vom Server löschen?')) await call('/api/v1/downloads/'+q(id), {method:'DELETE'}); }
+    else await call('/api/v1/downloads/'+q(id)+'/'+a, {method:'POST'});
+  } catch (err) { alert(err.message); }
+  refresh();
 };
-refresh(); setInterval(refresh, 3000);
+$('keys').onclick = async e => {
+  const id = e.target.dataset.k; if (!id) return;
+  if (confirm('Schlüssel „' + e.target.dataset.n + '“ sperren? Das Gerät muss danach neu verbunden werden.')) { await call('/api/v1/keys/'+q(id), {method:'DELETE'}); refresh(); }
+};
+refresh(); setInterval(() => { if (tab !== 'einstellungen') refresh(); }, 3000);
 </script>
 </body>
 </html>
