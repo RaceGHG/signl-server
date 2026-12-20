@@ -173,7 +173,7 @@ func TestFehlerBeiNichtVideo(t *testing.T) {
 	srv, _, _ := testServer(t)
 	call(t, "POST", srv.URL+"/api/v1/downloads", "geheim123456789012", map[string]any{"id": "x", "title": "X", "url": quelle.URL})
 	d := warte(t, srv, "x", stateFailed)
-	if !strings.Contains(d.Error, "keine Videodatei") {
+	if !strings.Contains(d.Error, "keine Videodatei") || strings.Contains(d.Error, "fatal") {
 		t.Fatalf("Fehlertext: %q", d.Error)
 	}
 }

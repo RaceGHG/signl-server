@@ -174,8 +174,14 @@ func (e *engine) run(ctx context.Context, id string) {
 // errFatal: Wiederholen hilft nicht (falsche Adresse, 4xx, kein ffmpeg).
 var errFatal = errors.New("fatal")
 
+// fatalFehler trägt nur die Meldung für die Apps; die Markierung „fatal“ steckt in Is, nicht im Text.
+type fatalFehler struct{ msg string }
+
+func (f fatalFehler) Error() string      { return f.msg }
+func (f fatalFehler) Is(ziel error) bool { return ziel == errFatal }
+
 func fatal(format string, a ...any) error {
-	return fmt.Errorf("%s: %w", fmt.Sprintf(format, a...), errFatal)
+	return fatalFehler{fmt.Sprintf(format, a...)}
 }
 
 func isHLS(raw string) bool {
